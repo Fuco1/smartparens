@@ -100,3 +100,52 @@ thesmeves and would not break unrelated pair)"
       (LaTeX-mode)
     (execute-kbd-macro "\"")
     (sp-buffer-equals "foo ``bar baz''| bam")))
+
+(ert-deftest sp-test-LaTeX-skip-escaped-delimiters ()
+  "AUCTeX 14 `LaTeX-mode' should skip only odd-backslash-escaped delimiters."
+  ;; 1 backslash (odd): escaped, must be skipped (forward and backward)
+  (sp-test-with-temp-buffer "|{foo \\} bar}"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression)
+                   '(:beg 1 :end 13 :op "{" :cl "}" :prefix "" :suffix ""))))
+  (sp-test-with-temp-buffer "{foo \\{ bar}|"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression t)
+                   '(:beg 1 :end 13 :op "{" :cl "}" :prefix "" :suffix ""))))
+  (sp-test-with-temp-buffer "|(foo \\) bar)"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression)
+                   '(:beg 1 :end 13 :op "(" :cl ")" :prefix "" :suffix ""))))
+  (sp-test-with-temp-buffer "foo \\|{bar}"
+      (LaTeX-mode)
+    (should-not (shut-up (sp-get-paired-expression))))
+  (sp-test-with-temp-buffer "|$\\$$"
+      (LaTeX-mode)
+    (should (equal (sp-get-stringlike-expression)
+                   '(:beg 1 :end 5 :op "$" :cl "$" :prefix "" :suffix ""))))
+  ;; 2 backslashes (even): TeX line break before delimiter, NOT escaped
+  (sp-test-with-temp-buffer "|{x\\\\}"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression)
+                   '(:beg 1 :end 6 :op "{" :cl "}" :prefix "" :suffix ""))))
+  (sp-test-with-temp-buffer "{x\\\\}|"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression t)
+                   '(:beg 1 :end 6 :op "{" :cl "}" :prefix "" :suffix ""))))
+  (sp-test-with-temp-buffer "|\\\\\\[x\\]"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression)
+                   '(:beg 3 :end 8 :op "\\[" :cl "\\]" :prefix "" :suffix ""))))
+  (sp-test-with-temp-buffer "\\\\\\[x\\]|"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression t)
+                   '(:beg 3 :end 8 :op "\\[" :cl "\\]" :prefix "" :suffix ""))))
+  ;; 3 backslashes (odd): line break + escape, must be skipped (forward and backward)
+  (sp-test-with-temp-buffer "|{foo \\\\\\} bar}"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression)
+                   '(:beg 1 :end 15 :op "{" :cl "}" :prefix "" :suffix ""))))
+  (sp-test-with-temp-buffer "{foo \\\\\\{ bar}|"
+      (LaTeX-mode)
+    (should (equal (sp-get-paired-expression t)
+                   '(:beg 1 :end 15 :op "{" :cl "}" :prefix "" :suffix "")))))

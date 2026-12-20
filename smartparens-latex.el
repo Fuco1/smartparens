@@ -82,11 +82,26 @@
 This predicate is only tested on \"insert\" action.
 ID, ACTION, CONTEXT."
   (when (eq action 'insert)
-    (let ((trigger (sp-get-pair id :trigger)))
-      (looking-back (concat "\\\\" (regexp-quote (if trigger trigger id))) nil))))
+    (let* ((trigger (sp-get-pair id :trigger))
+           (str (or trigger id))
+           (start (- (point) (length str) 1)))
+      (and (>= start (point-min))
+           (eq (char-after start) ?\\)
+           (looking-back (concat "\\\\" (regexp-quote str)) start)))))
+
+(defun sp-latex-skip-match-backslash (ms mb _me)
+  "Return non-nil if match MS at MB is preceded by an odd number of backslashes.
+An odd run escapes the delimiter (e.g. \\=\\{, \\}, \\$), while an even run
+\(e.g. a TeX line break \\\\ before } or \\=\\[) does not."
+  (and ms
+       (save-excursion
+         (goto-char mb)
+         (= 1 (logand (- (skip-chars-backward "\\\\")) 1)))))
 
 (add-to-list 'sp-navigate-skip-match
-             '((tex-mode plain-tex-mode latex-mode) . sp--backslash-skip-match))
+             '((tex-mode plain-tex-mode latex-mode
+                TeX-mode plain-TeX-mode LaTeX-mode docTeX-mode)
+               . sp-latex-skip-match-backslash))
 
 (sp-with-modes '(
                  tex-mode
