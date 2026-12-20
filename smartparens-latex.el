@@ -82,8 +82,12 @@
 This predicate is only tested on \"insert\" action.
 ID, ACTION, CONTEXT."
   (when (eq action 'insert)
-    (let ((trigger (sp-get-pair id :trigger)))
-      (looking-back (concat "\\\\" (regexp-quote (if trigger trigger id))) nil))))
+    (let* ((trigger (sp-get-pair id :trigger))
+           (str (or trigger id))
+           (start (- (point) (length str) 1)))
+      (and (>= start (point-min))
+           (eq (char-after start) ?\\)
+           (looking-back (concat "\\\\" (regexp-quote str)) start)))))
 
 (add-to-list 'sp-navigate-skip-match
              '((tex-mode plain-tex-mode latex-mode) . sp--backslash-skip-match))

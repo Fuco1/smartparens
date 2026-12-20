@@ -100,3 +100,35 @@ thesmeves and would not break unrelated pair)"
       (latex-mode)
     (execute-kbd-macro "\"")
     (sp-buffer-equals "foo ``bar baz''| bam")))
+
+(ert-deftest sp-test-latex-point-after-backslash ()
+  "Check `sp-latex-point-after-backslash' matching, bounds, and bounded `looking-back'."
+  (let ((unbounded-calls 0))
+    (cl-letf* ((orig-lb (symbol-function 'looking-back))
+               ((symbol-function 'looking-back)
+                (lambda (regexp &optional limit greedy)
+                  (when (null limit)
+                    (cl-incf unbounded-calls))
+                  (funcall orig-lb regexp limit greedy))))
+      (sp-test-with-temp-buffer "\\`|"
+          (latex-mode)
+        (should (sp-latex-point-after-backslash "`" 'insert 'code))
+        (should-not (sp-latex-point-after-backslash "`" 'wrap 'code)))
+      (sp-test-with-temp-buffer "\\\"|"
+          (latex-mode)
+        (should (sp-latex-point-after-backslash "``" 'insert 'code)))
+      (sp-test-with-temp-buffer "\\\\[|"
+          (latex-mode)
+        (should (sp-latex-point-after-backslash "\\[" 'insert 'code)))
+      (sp-test-with-temp-buffer "foo`|"
+          (latex-mode)
+        (should-not (sp-latex-point-after-backslash "`" 'insert 'code)))
+      (sp-test-with-temp-buffer "`|"
+          (latex-mode)
+        (should-not (sp-latex-point-after-backslash "`" 'insert 'code)))
+      ;; Narrowed buffer must not look before `point-min'
+      (sp-test-with-temp-buffer "\\`|"
+          (latex-mode)
+        (narrow-to-region 2 (point-max))
+        (should-not (sp-latex-point-after-backslash "`" 'insert 'code)))
+      (should (= unbounded-calls 0)))))
